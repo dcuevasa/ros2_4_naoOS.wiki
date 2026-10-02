@@ -12,13 +12,17 @@ Defined inside `/home/nao/.bash_profile`:
 | :--- | :--- | :--- |
 | `nao_driver` | `ros2 launch naoqi_driver naoqi_driver.launch.py nao_ip:=$ROS_IP network_interface:=$MACHINE_INTERFACE` | Starts the `naoqi_driver2` node with auto-detected network parameters. |
 | `wake` | `qicli call ALMotion.wakeUp` | Powers on motors and sets Pepper into an upright standing posture. |
-| `rest` | `qicli call ALMotion.rest` | Safely powers down motors and crouches Pepper into a secure resting posture. |
-| `straight` | `sh ~/.local/share/scripts/set_my_pepper_straight.sh` | Moves Head, Hips, and Knees to neutral `0.0` angles and disables breathing animation. |
+| `rest` | `qicli call ALMotion.rest` | Safely powers down motors and crouches the robot into a secure resting posture. |
+| `straight` | `sh ~/.local/share/scripts/set_robot_straight.sh` | Moves Head, Hips, and Knees to neutral `0.0` angles and disables breathing animation (NAO & Pepper). |
 | `say "<text>"` | `sh ~/.local/share/scripts/ALsay.sh "$1"` | Uses NAOqi `ALTextToSpeech` to speak text aloud through the onboard speakers. |
-| `vision_services` | `sh ~/.local/share/scripts/vision_services.sh` | Starts background polling loop for object and human posture detection services. |
-| `splan "<plan>"` | `rostopic pub /pnp/planToExec std_msgs/String "data:'$1'" -1` | Sends a target PetriNetPlan name to the PNPros execution bridge. |
-| `cdws` | `cd ~/robobreizh_pepper_ws/` | Quickly navigates to the application workspace directory. |
-| `humble` | Sources `~/ros2_humble/install/local_setup.bash` and `~/catkin_ros2/install/local_setup.bash` | Re-sources the active ROS 2 Humble workspace environment. |
+| `cdws` | `cd ~/catkin_ros2` | Quickly navigates to the active ROS 2 driver and packages workspace directory. |
+| `jazzy` | Sources `~/ros2_jazzy/install/local_setup.bash` and `~/catkin_ros2/install/local_setup.bash` | Re-sources the active ROS 2 Jazzy workspace environment. |
+| `use_cyclone` | `export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp` | Switches active DDS middleware to Eclipse CycloneDDS. |
+| `use_fastrtps` | `export RMW_IMPLEMENTATION=rmw_fastrtps_cpp` | Switches active DDS middleware to eProsima Fast DDS. |
+| `rosbridge` | `ros2 launch rosbridge_server rosbridge_websocket_launch.xml` | Launches WebSocket server on port 9090 for roslibjs. |
+| `web_video` | `ros2 run web_video_server web_video_server` | Launches HTTP MJPEG/WebM camera video server on port 8080. |
+| `nano` | `LD_LIBRARY_PATH= /usr/bin/nano` | Insulated alias to run host nano without glibc conflicts. |
+| `htop` | `LD_LIBRARY_PATH= /usr/bin/htop` | Insulated alias to run host htop without glibc conflicts. |
 | `pip` | `pip3` | Aliases pip to Python 3.11's pip. |
 | `ll` | `ls -l` | Standard detailed directory listing. |
 | `tree` | `tree -L 2` | Lists directory structure up to 2 levels deep. |
@@ -30,43 +34,18 @@ Defined inside `/home/nao/.bash_profile`:
 
 Located in `/home/nao/.local/share/scripts/`:
 
-### `set_my_pepper_straight.sh`
-Resets joint positions to calibrate sensors and camera alignments:
+### `set_robot_straight.sh`
+Auto-detects robot hardware (NAO vs Pepper) and resets joint positions to calibrate sensors and camera alignments:
 ```bash
-qicli call ALMotion.setAngles "HeadPitch" 0.0 0.1
-qicli call ALMotion.setAngles "HeadYaw" 0.0 0.1
-qicli call ALMotion.setAngles "KneePitch" 0.0 0.1
-qicli call ALMotion.setAngles "HipPitch" -0.1 0.1
-qicli call ALMotion.setAngles "HipRoll" 0.0 0.1
-qicli call ALMotion.setBreathEnabled "Body" 0
+qicli call ALRobotPosture.goToPosture "StandInit" 0.5   # NAO
+# or
+qicli call ALMotion.setAngles "HeadPitch" 0.0 0.1       # Pepper
 ```
 
 ### `ALsay.sh`
 Minimal wrapper around `ALTextToSpeech`:
 ```bash
 qicli call ALTextToSpeech.say "$1"
-```
-
-### `start_task.sh`
-Interactive launcher for predefined robot tasks:
-* **Syntax**: `start_task (-l|-h) TASK_NAME [door]`
-* **Tasks**: `receptionist`, `find_my_mates`, `restaurant`, `gpsr`, `carry_my_luggage`, `store_groceries`.
-
-### `kill_all_robobreizh_process.sh`
-Process cleaner for hanging task and vision nodes:
-```bash
-ps -aux | grep robobreizh_pepper | awk '{print $2}' | xargs kill -9
-```
-
-### `vision_services.sh`
-Recurring query loop for detection services:
-```bash
-while true
-do
-    time rosservice call /robobreizh/perception_pepper/object_detection_service "{entries_list:[data: 'ALL']}" && \
-    time rosservice call robobreizh/perception_pepper/person_features_detection_posture "{entries_list:{ obj:[data: ''], distanceMaximum: 5.0}}"
-    sleep 10
-done
 ```
 
 ---
