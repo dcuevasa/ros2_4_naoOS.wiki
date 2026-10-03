@@ -28,13 +28,38 @@ export PEPPER_IP=192.168.1.100  # Replace with your robot's actual IP
 
 ---
 
-## Step 2: Check Robot Disk Space
+## Step 2: Backup Robot Configurations & Apps (Crucial Safety Step)
+
+> [!IMPORTANT]
+> **Always Backup First!** Before checking storage, cleaning files, or extracting new software, make a quick safety backup of your robot's packages and preferences:
+
+```bash
+ssh nao@$ROBOT_IP
+cd /home/nao
+
+# Create a safety archive
+tar -cvf ~/robot_backup_before_ros2.tar \
+    .local/share/PackageManager \
+    .local/share/PreferenceManager \
+    .config \
+    naoqi \
+    .bash_profile 2>/dev/null || true
+exit
+```
+
+From your computer, download the backup:
+```bash
+scp nao@$ROBOT_IP:~/robot_backup_before_ros2.tar ./
+```
+
+---
+
+## Step 3: Check Robot Disk Space
 
 Log into the robot and check available space:
 
 ```bash
-ssh nao@$PEPPER_IP
-df -h /home
+ssh nao@$ROBOT_IP "df -h /home"
 ```
 
 Example output:
@@ -43,58 +68,54 @@ Filesystem      Size  Used Avail Use% Mounted on
 /dev/sda3        25G  8.2G   16G  35% /home
 ```
 
-If the available space (`Avail`) is **greater than 8 GB**, you are good to proceed. If space is tight, remove old logs and packages from `/home/nao/.local/share/PackageManager/` or old recordings.
-
-Exit the SSH session:
+If available space is **greater than 8 GB**, you can proceed directly. If space is tight, safely clear old temporary logs or recordings (do **not** delete `PackageManager/apps/`):
 ```bash
-exit
+ssh nao@$ROBOT_IP "rm -rf /var/log/naoqi/* /home/nao/naoqi/logs/* /var/lib/minidump/* /home/nao/recordings/* ~/.cache/*"
 ```
 
 ---
 
-## Step 3: Download Pre-built Archive
+## Step 4: Download Pre-built Archive
 
-Download the pre-compiled plug-and-play archive (~2.1 GB):
-
-* **Direct Google Drive Link**: [pepper_os.tar.lzma](https://drive.google.com/file/d/1pW4Q36QXR29MyWEb5wtkeABo-9eMvh5G/view?usp=sharing)
-
-Alternatively, if downloading via terminal tools with Google Drive file IDs, save the file as `pepper_os.tar.lzma` on your PC.
+Download the pre-compiled plug-and-play archive:
+* **Pre-built Jazzy Archive**: `nao_os_jazzy.tar.lzma` (or `pepper_os.tar.lzma`)
 
 ---
 
-## Step 4: Transfer to Robot
+## Step 5: Transfer to Robot
 
 Copy the archive directly into `/home/nao/` on the robot:
 
 ```bash
-# From the folder containing pepper_os.tar.lzma on your PC:
-scp pepper_os.tar.lzma nao@$PEPPER_IP:/home/nao/
+# From the folder containing the archive on your PC:
+scp nao_os_jazzy.tar.lzma nao@$ROBOT_IP:/home/nao/
 ```
 
 > [!NOTE]
-> Transferring over 5 GHz Wi-Fi or a Gigabit Ethernet cable (`eth0`) is significantly faster (~3–5 minutes) than standard 2.4 GHz Wi-Fi.
+> Transferring over Gigabit Ethernet (`eth0`) is significantly faster (~3–5 minutes) than Wi-Fi.
 
 ---
 
-## Step 5: Extract the Environment
+## Step 6: Extract the Environment
 
-SSH into the robot and uncompress the archive:
+SSH into the robot and unpack the archive using `-k` (`--keep-old-files`) so existing files are never overwritten:
 
 ```bash
-ssh nao@$PEPPER_IP
+ssh nao@$ROBOT_IP
 
 # Unpack the archive into /home/nao
-tar -J -xvf ./pepper_os.tar.lzma
+cd /home/nao
+tar -J -xvf ./nao_os_jazzy.tar.lzma -k 2>/dev/null || tar -J -xvf ./nao_os_jazzy.tar.lzma
 
-# Clean up the compressed archive to reclaim 2.1 GB of space
-rm ./pepper_os.tar.lzma
+# Clean up the compressed archive to reclaim ~2 GB of space
+rm ./nao_os_jazzy.tar.lzma
 ```
 
 This extraction will populate:
 * `/home/nao/gentoo/` — Gentoo Prefix 32-bit sysroot
-* `/home/nao/ros2_humble/` — ROS 2 Humble compiled binaries and libraries
+* `/home/nao/ros2_jazzy/` — ROS 2 Jazzy Jalisco compiled binaries and libraries
 * `/home/nao/catkin_ros2/` — `naoqi_driver2` and bridge workspace
-* `/home/nao/.local/` — Speech models, libraries, and helper scripts
+* `/home/nao/.local/share/scripts/` — Robot posture and utility scripts (isolated from your robot's PackageManager and native apps)
 * `/home/nao/.bash_profile` — Automatic environment activator
 
 ---

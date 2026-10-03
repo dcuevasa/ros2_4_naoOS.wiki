@@ -66,20 +66,24 @@ This guide contains solutions for common issues, error messages, and frequently 
 
 ### 1.5 `No space left on device` during Installation
 * **Error**: `tar: write error: No space left on device`
-* **Cause**: Pepper's `/home` partition has less than 8 GB of free space.
+* **Cause**: The robot's `/home` partition has less than 8 GB of free space.
 * **Fix**:
-  1. Check free space: `df -h /home`
-  2. Remove old logs and crash dumps:
+  1. **Backup First**: Before deleting anything, make a safety backup of your robot configs:
+     ```bash
+     cd /home/nao && tar -cvf ~/robot_backup.tar .local/share/PackageManager .local/share/PreferenceManager .config naoqi 2>/dev/null || true
+     ```
+  2. Check free space: `df -h /home`
+  3. Safely remove old logs, crash dumps, and recordings (**never delete `PackageManager/apps`!**):
      ```bash
      rm -rf /var/log/naoqi/*
      rm -rf /home/nao/naoqi/logs/*
+     rm -rf /var/lib/minidump/*
      rm -rf /home/nao/recordings/*
-     rm -rf /home/nao/.local/share/PackageManager/apps/*
-     ```
-  3. Clean python caches:
-     ```bash
      rm -rf ~/.cache/*
-     find /home/nao/gentoo -name "__pycache__" -exec rm -rf {} +
+     ```
+  4. Clean python caches:
+     ```bash
+     find /home/nao/gentoo -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
      ```
 
 ---

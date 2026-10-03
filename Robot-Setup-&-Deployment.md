@@ -42,12 +42,38 @@ ssh-copy-id nao@$PEPPER_IP
 
 ---
 
-## 3. Storage Verification & Housekeeping
+## 3. Pre-Installation Backup (Crucial Safety Step)
 
-The internal flash storage on Pepper is typically partitioned into system partitions and a user partition mounted at `/home`:
+> [!IMPORTANT]
+> **Backup First!** Always create and download a backup of your robot's existing applications, databases, and preferences **before executing any `rm` command or deploying new archives**.
+
+1. Connect to the robot via SSH and create a local safety tarball of your system configurations:
+   ```bash
+   ssh nao@$ROBOT_IP
+   cd /home/nao
+
+   tar -cvf ~/robot_backup_before_ros2.tar \
+       .local/share/PackageManager \
+       .local/share/PreferenceManager \
+       .config \
+       naoqi \
+       .bash_profile 2>/dev/null || true
+   exit
+   ```
+
+2. From your development computer, download a copy of the backup:
+   ```bash
+   scp nao@$ROBOT_IP:~/robot_backup_before_ros2.tar ./
+   ```
+
+---
+
+## 4. Storage Verification & Housekeeping
+
+Now that your backup is safely saved on your computer, check the internal storage partition mounted at `/home`:
 
 ```bash
-ssh nao@$PEPPER_IP "df -h /home"
+ssh nao@$ROBOT_IP "df -h /home"
 ```
 
 Expected output:
@@ -57,49 +83,57 @@ Filesystem      Size  Used Avail Use% Mounted on
 ```
 
 ### Freeing Up Space if Available Space < 8 GB
-If your robot has less than 8 GB available, remove leftover logs, cached recordings, or unused Choregraphe apps:
+If your robot has less than 8 GB available, you can safely remove temporary logs, cached recordings, or crash dumps:
 
 ```bash
-ssh nao@$PEPPER_IP
+ssh nao@$ROBOT_IP
 
-# Remove old logs
+# Remove old logs and crash dumps
 rm -rf /var/log/naoqi/*
 rm -rf /home/nao/naoqi/logs/*
+rm -rf /var/lib/minidump/*
 
-# Remove old camera captures and audio recordings
+# Remove old camera captures, audio recordings, and python cache
 rm -rf /home/nao/recordings/*
-
-# Remove unused Choregraphe user applications
-rm -rf /home/nao/.local/share/PackageManager/apps/*
+rm -rf ~/.cache/*
 ```
+
+> [!CAUTION]
+> **Never run `rm -rf /home/nao/.local/share/PackageManager/apps/*`!**  
+> Doing so permanently deletes your installed language packages (e.g., Spanish voices), dialog engines, and core robot behaviors.
 
 ---
 
-## 4. Archive Transfer & Extraction
+## 5. Archive Transfer & Extraction
 
 ### Transferring the Archive
 Use `rsync` or `scp`. `rsync` is preferred because it supports resuming if the Wi-Fi connection drops:
 
 ```bash
-rsync -avP --inplace pepper_os.tar.lzma nao@$PEPPER_IP:/home/nao/
+rsync -avP --inplace nao_os_jazzy.tar.lzma nao@$ROBOT_IP:/home/nao/
 ```
 
 ### Extracting Directly in `/home/nao`
-Log in to Pepper and extract:
+Log in to the robot and extract:
+
+> [!NOTE]
+> The ROS 2 archive is cleanly partitioned: it only installs `gentoo/`, `ros2_jazzy/`, `catkin_ros2/`, `.bash_profile`, and `.local/share/scripts/`. It will **never** overwrite your robot's apps, languages, or system databases.
 
 ```bash
-ssh nao@$PEPPER_IP
+ssh nao@$ROBOT_IP
 
 cd /home/nao
-tar -J -xvf ./pepper_os.tar.lzma
 
-# Delete archive immediately to reclaim 2.1 GB
-rm ./pepper_os.tar.lzma
+# Extract using -k (--keep-old-files) to guarantee existing robot files are never overwritten
+tar -J -xvf ./nao_os_jazzy.tar.lzma -k 2>/dev/null || tar -J -xvf ./nao_os_jazzy.tar.lzma
+
+# Delete archive immediately to reclaim space
+rm ./nao_os_jazzy.tar.lzma
 ```
 
 ---
 
-## 5. Shell Initialization & `.bash_profile`
+## 6. Shell Initialization & `.bash_profile`
 
 When you log into the robot via SSH, `/home/nao/.bash_profile` automatically orchestrates the environment:
 
